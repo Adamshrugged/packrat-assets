@@ -1,4 +1,6 @@
 """Signing in when Packrat listens on the network. The test client counts as another computer."""
+import json
+
 import pytest
 from fastapi.testclient import TestClient
 
@@ -80,6 +82,17 @@ def test_api_token_for_mcp(remote):
     s = client.get("/api/settings").json()
     assert s["mcp_remote_command"].endswith(f"-- packrat mcp --url http://localhost --token {token}")
     assert "packrat-cli.exe\" mcp --url" in s["mcp_remote_command_windows"]  # the installer's program, by path
+    assert s["mcp_api_token"] == token
+    for key in ("mcp_remote_json", "mcp_remote_json_windows"):
+        cfg = json.loads(s[key])["mcpServers"]["packrat"]
+        assert cfg["args"] == ["mcp"]
+        assert cfg["env"] == {"PACKRAT_URL": "http://localhost", "PACKRAT_TOKEN": token}
+    assert json.loads(s["mcp_remote_json"])["mcpServers"]["packrat"]["command"] == "packrat"
+    assert "packrat-cli.exe" in json.loads(s["mcp_remote_json_windows"])["mcpServers"]["packrat"]["command"]
+    mcp_cmd = client.get("/api/mcp-command").json()
+    assert "claude mcp add packrat" in mcp_cmd["command"]
+    local_cfg = json.loads(mcp_cmd["json"])["mcpServers"]["packrat"]
+    assert "mcp" in local_cfg["args"]
     client.post("/api/auth/token")
     mcp = TestClient(client.app, base_url="http://localhost")  # no session cookie, like the MCP server
     assert mcp.get("/api/facets", headers={"Authorization": f"Bearer {token}"}).status_code == 401  # replaced

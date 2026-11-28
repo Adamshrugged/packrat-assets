@@ -10,7 +10,6 @@ from PIL import Image
 from . import db
 from .archives import read_file
 
-Image.MAX_IMAGE_PIXELS = None  # trusted local files; some sprite sheets are huge
 SIZE = 256
 
 

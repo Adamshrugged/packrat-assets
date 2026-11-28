@@ -841,8 +841,13 @@ async function viewGuide(seq, params) {
   const layout = $('.guide-layout', view);
   measureHeader();
 
-  // The exact registration command for this install (full path to its Python).
-  api('/api/mcp-command').then((r) => { const c = $('[data-mcp-command]', view); if (c) c.textContent = r.command; }).catch(() => {});
+  // The exact registration command and JSON config for this install (full path to its program).
+  api('/api/mcp-command').then((r) => {
+    const c = $('[data-mcp-command]', view);
+    if (c) c.textContent = r.command;
+    const j = $('[data-mcp-json]', view);
+    if (j && r.json) j.textContent = r.json;
+  }).catch(() => {});
 
   // Section links (#g-…) scroll within the page and update the address without re-rendering.
   const go = (id, smooth = true) => {
@@ -1121,11 +1126,17 @@ async function viewSettings(seq) {
           <input id="pw-again" type="password" autocomplete="new-password" placeholder="Again">
           <button class="btn">Save</button></div>
       </form>
-      <label for="cmd-os">Claude on other computers ${info('Run this on the other computer, where Packrat is installed too. It includes this Packrat’s API token. With the Linux AppImage, put the AppImage’s path in place of packrat.')}</label>
-      <select id="cmd-os" style="width:auto"><option value="windows">Windows (PowerShell)</option><option value="other">Linux or Mac</option></select>
+      <label for="cmd-os">AI agents on other computers (MCP) ${info('Run or paste this on the other computer, where Packrat is installed too. Works with Claude Code or other MCP clients (Antigravity, Cursor, Claude Desktop) and includes this Packrat’s API token. With the Linux AppImage, put the AppImage’s path in place of packrat.')}</label>
+      <select id="cmd-os" style="width:auto">
+        <option value="other">Claude Code — Linux or Mac</option>
+        <option value="windows">Claude Code — Windows (PowerShell)</option>
+        <option value="json-other">Other MCP clients (JSON) — Linux or Mac</option>
+        <option value="json-windows">Other MCP clients (JSON) — Windows</option>
+      </select>
       <pre class="cmd"><code id="cmd"></code></pre>
       <div class="inline"><button type="button" class="btn small" id="copy-cmd">Copy</button>
-        <button type="button" class="btn small" id="new-token" title="Commands set up with the old token stop working">New token</button>
+        <button type="button" class="btn small" id="copy-token">Copy token</button>
+        <button type="button" class="btn small" id="new-token" title="AI agents set up with the old token stop working">New token</button>
         <span class="grow"></span>${s.auth.local ? '' : '<button type="button" class="btn small" id="sign-out">Sign out</button>'}</div>
     </section>` : ''}
   </div>`;
@@ -1246,13 +1257,20 @@ async function viewSettings(seq) {
         route();
       } catch (err) { toast(err.message); }
     };
-    const command = () => ($('#cmd-os').value === 'windows' ? s.mcp_remote_command_windows : s.mcp_remote_command);
+    const commands = {
+      other: s.mcp_remote_command,
+      windows: s.mcp_remote_command_windows,
+      'json-other': s.mcp_remote_json,
+      'json-windows': s.mcp_remote_json_windows,
+    };
+    const command = () => commands[$('#cmd-os').value];
     $('#cmd-os').value = navigator.userAgent.includes('Windows') ? 'windows' : 'other';
     $('#cmd-os').onchange = () => { $('#cmd').textContent = command(); };
     $('#cmd-os').onchange();
     $('#copy-cmd').onclick = () => copyText(command());
+    $('#copy-token').onclick = () => copyText(s.mcp_api_token);
     $('#new-token').onclick = async () => {
-      if (!confirm('Make a new token? Claude set up with the old one stops working until you run the new command.')) return;
+      if (!confirm('Make a new token? AI agents set up with the old one stop working until you update them with the new token.')) return;
       await api('/api/auth/token', { method: 'POST' });
       route();
     };

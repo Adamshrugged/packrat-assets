@@ -85,8 +85,8 @@ def _bsdtar_pattern(member: str) -> str:
 
 
 READERS = {
-    "7z": (_list_7z, lambda t, p, m: _run([t, "e", "-so", "-spd", "-sccUTF-8", p, m])),
-    "unrar": (_list_unrar, lambda t, p, m: _run([t, "p", "-inul", "-scu", p, m])),
+    "7z": (_list_7z, lambda t, p, m: _run([t, "e", "-so", "-spd", "-sccUTF-8", "--", p, m])),
+    "unrar": (_list_unrar, lambda t, p, m: _run([t, "p", "-inul", "-scu", "--", p, m])),
     "bsdtar": (_list_bsdtar, lambda t, p, m: _run([t, "-xOf", p, _bsdtar_pattern(m)])),
 }
 
@@ -146,22 +146,17 @@ class _ZipPool:
         with self.lock:
             entry = self.items.get(path)
             if entry and entry[0] != sig:
-                self._close(path)
+                del self.items[path]
                 entry = None
             if entry is None:
                 entry = (sig, zipfile.ZipFile(path), threading.Lock())
                 self.items[path] = entry
                 while len(self.items) > self.size:
-                    self._close(next(iter(self.items)))
+                    self.items.popitem(last=False)  # a reader still using it keeps it open; GC closes it
             self.items.move_to_end(path)
         _, zf, zlock = entry
         with zlock:
             return zf.read(member)
-
-    def _close(self, path: str) -> None:
-        _, zf, zlock = self.items.pop(path)
-        with zlock:
-            zf.close()
 
 
 _zips = _ZipPool()

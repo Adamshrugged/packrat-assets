@@ -1,4 +1,5 @@
 """Settings: library folders, the itch.io key and options, and the folder picker."""
+import json
 import os
 import sqlite3
 import threading
@@ -16,6 +17,7 @@ from . import Context, is_local
 
 
 WINDOWS_CLI = '"$env:LOCALAPPDATA\\Programs\\Packrat\\packrat-cli.exe"'  # where the installer puts it
+WINDOWS_CLI_JSON = r"C:\Users\<you>\AppData\Local\Programs\Packrat\packrat-cli.exe"  # JSON configs don't expand env vars
 
 
 class RootIn(BaseModel):
@@ -60,6 +62,20 @@ def router(ctx: Context) -> APIRouter:
         return (f"claude mcp add packrat --scope user -- {program_path} mcp --url "
                 f"{str(request.base_url).rstrip('/')} --token {ctx.auth.api_token()}")
 
+    def remote_mcp_json(request: Request, program_path: str) -> str:
+        return json.dumps({
+            "mcpServers": {
+                "packrat": {
+                    "command": program_path,
+                    "args": ["mcp"],
+                    "env": {
+                        "PACKRAT_URL": str(request.base_url).rstrip("/"),
+                        "PACKRAT_TOKEN": ctx.auth.api_token(),
+                    },
+                }
+            }
+        }, indent=2)
+
     def settings_out(c: sqlite3.Connection, request: Request) -> dict:
         return {
             "first_run": not os.path.exists(cfg.source),
@@ -82,11 +98,16 @@ def router(ctx: Context) -> APIRouter:
             "can_quit": ctx.quit is not None and is_local(request),
             "auth": {"required": ctx.auth.required, "password_set": ctx.auth.password_set(),
                      "local": is_local(request)},
-            # For Claude on other computers (needs Packrat installed there too). The Windows installer doesn't
-            # put packrat on PATH, so that command names the installed program (for PowerShell).
+            # For AI agents on other computers (needs Packrat installed there too). The Windows installer doesn't
+            # put packrat on PATH, so Windows entries name the installed program.
             **({"mcp_remote_command": remote_mcp_command(request, "packrat"),
-                "mcp_remote_command_windows": remote_mcp_command(request, WINDOWS_CLI)}
-               if ctx.auth.required else {"mcp_remote_command": None, "mcp_remote_command_windows": None}),
+                "mcp_remote_command_windows": remote_mcp_command(request, WINDOWS_CLI),
+                "mcp_api_token": ctx.auth.api_token(),
+                "mcp_remote_json": remote_mcp_json(request, "packrat"),
+                "mcp_remote_json_windows": remote_mcp_json(request, WINDOWS_CLI_JSON)}
+               if ctx.auth.required else {
+                   "mcp_remote_command": None, "mcp_remote_command_windows": None,
+                   "mcp_api_token": None, "mcp_remote_json": None, "mcp_remote_json_windows": None}),
         }
 
     @r.get("/settings")
@@ -201,8 +222,19 @@ def router(ctx: Context) -> APIRouter:
 
     @r.get("/mcp-command")
     def mcp_command():
-        """The command that registers Packrat's MCP server with Claude Code. It names this install's program by
-        full path, so it works even when the packrat command isn't on PATH (a venv, or the installed app)."""
-        return {"command": "claude mcp add packrat --scope user -- " + program.shell_line(program.command() + ["mcp"])}
+        """The command and JSON config that register Packrat's MCP server with AI agents. Names this install's
+        program by full path, so it works even when the packrat command isn't on PATH (a venv, or the installed app)."""
+        cmd = program.command()
+        return {
+            "command": "claude mcp add packrat --scope user -- " + program.shell_line(cmd + ["mcp"]),
+            "json": json.dumps({
+                "mcpServers": {
+                    "packrat": {
+                        "command": cmd[0],
+                        "args": cmd[1:] + ["mcp"],
+                    }
+                }
+            }, indent=2),
+        }
 
     return r

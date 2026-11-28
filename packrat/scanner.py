@@ -243,14 +243,17 @@ def store_pack(conn, spec: PackSpec, st, rows: list[tuple], now: float) -> None:
              st.st_mtime, now, now),
         )
         pid = conn.execute("SELECT id FROM packs WHERE key=?", (spec.key,)).fetchone()[0]
-        conn.execute("DELETE FROM files_fts WHERE rowid IN (SELECT id FROM files WHERE pack_id=?)", (pid,))
-        conn.execute("DELETE FROM files WHERE pack_id=?", (pid,))
-        conn.executemany(
-            "INSERT INTO files(pack_id, path, member, rel, dir, name, ext, kind, size, mtime) "
-            "VALUES (?,?,?,?,?,?,?,?,?,?)",
-            [(pid, p, m, rel, rel.rpartition("/")[0], n, e, k, s, t) for p, m, rel, n, e, k, s, t in rows],
-        )
-        conn.execute("INSERT INTO files_fts(rowid, rel) SELECT id, rel FROM files WHERE pack_id=?", (pid,))
+        # Unchanged packs keep their rows: rewriting is slow on a big library and would change every file id.
+        old = conn.execute("SELECT path, member, rel, size, mtime FROM files WHERE pack_id=?", (pid,)).fetchall()
+        if sorted(map(tuple, old), key=repr) != sorted(((p, m, rel, s, t) for p, m, rel, _, _, _, s, t in rows), key=repr):
+            conn.execute("DELETE FROM files_fts WHERE rowid IN (SELECT id FROM files WHERE pack_id=?)", (pid,))
+            conn.execute("DELETE FROM files WHERE pack_id=?", (pid,))
+            conn.executemany(
+                "INSERT INTO files(pack_id, path, member, rel, dir, name, ext, kind, size, mtime) "
+                "VALUES (?,?,?,?,?,?,?,?,?,?)",
+                [(pid, p, m, rel, rel.rpartition("/")[0], n, e, k, s, t) for p, m, rel, n, e, k, s, t in rows],
+            )
+            conn.execute("INSERT INTO files_fts(rowid, rel) SELECT id, rel FROM files WHERE pack_id=?", (pid,))
 
         counts = {k: 0 for k in KINDS}
         for r in rows:
@@ -334,6 +337,8 @@ def scan(cfg, progress=None) -> dict:
             except Exception as e:
                 errors += 1
                 log.exception("failed to scan %s: %s", spec.path, e)
+                with conn:  # it exists (discover found it), it just couldn't be read: keep it listed
+                    conn.execute("UPDATE packs SET last_scanned=? WHERE key=?", (now, spec.key))
     for c in worker_conns:
         c.close()
     with conn:

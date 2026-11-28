@@ -359,7 +359,7 @@ def copy_to_project(destination: str, file_ids: list[int] | None = None, pack_id
         if pack_id is not None and f["ext"] in LISTABLE and not f.get("in_archive"):
             continue  # an archive inside a folder pack: its contents are listed (and copied) separately
         target = os.path.abspath(os.path.join(dest_root, *rel.split("/")))
-        if not target.startswith(dest_root):
+        if os.path.commonpath([dest_root, target]) != dest_root:
             continue  # never write outside the destination
         packs.add(f["pack_id"])
         if os.path.exists(target) and not overwrite:

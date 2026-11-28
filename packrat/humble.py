@@ -140,7 +140,7 @@ def sync(cfg, progress=None, force: bool = False) -> dict:
             if err:
                 errors.append(err)
                 if "cookie" in err:
-                    break  # every other order fails the same way
+                    break  # every other order fails the same way (leaving map() cancels the queued ones)
                 continue
             with conn:
                 for it in items_from_order(order):

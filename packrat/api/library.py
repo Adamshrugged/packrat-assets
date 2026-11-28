@@ -258,11 +258,14 @@ def router(ctx: Context) -> APIRouter:
         row = get_file(c, file_id)
         media = mimetypes.guess_type(row["name"])[0] or "application/octet-stream"
         disposition = "attachment" if download else "inline"
+        # pack files are third-party: no scripts on our origin. Not for PDFs: viewers refuse sandboxed pages,
+        # and a PDF's own scripts run inside the viewer.
+        sandbox = {} if media == "application/pdf" else {"Content-Security-Policy": "sandbox"}
         if row["member"] is None:
             if not os.path.exists(row["path"]):
                 raise HTTPException(404, "not found on disk")
             return FileResponse(row["path"], media_type=media, filename=row["name"],
-                                content_disposition_type=disposition)
+                                content_disposition_type=disposition, headers=sandbox)
         try:
             data = read_member(row["path"], row["member"], cfg.sevenzip)
         except Exception as e:
@@ -270,7 +273,7 @@ def router(ctx: Context) -> APIRouter:
         quoted = row["name"].encode("ascii", "replace").decode().replace('"', "")
         return Response(data, media_type=media, headers={
             "Content-Disposition": f'{disposition}; filename="{quoted}"',
-            "Cache-Control": "private, max-age=86400",
+            "Cache-Control": "private, max-age=86400", **sandbox,
         })
 
     @r.get("/files/{file_id}/thumb")
@@ -318,6 +321,6 @@ def router(ctx: Context) -> APIRouter:
     def activity():
         """Scans, syncs and downloads in progress, for the header indicator and per-purchase progress."""
         return {"scan": ctx.jobs.status("scan"), "sync": ctx.jobs.status("sync"),
-                "download": ctx.jobs.status("download"), "items": ctx.downloads.items}
+                "download": ctx.jobs.status("download"), "items": dict(ctx.downloads.items)}
 
     return r

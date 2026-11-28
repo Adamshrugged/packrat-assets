@@ -159,3 +159,17 @@ def test_count_a_skipped_product_as_an_asset(cfg):
     humble.sync(cfg, force=True)  # a later sync keeps the choice
     assert "A Novel" in listed(cfg)
     assert client.get("/api/store/summary").json()["skipped"] == 0
+
+
+def test_expired_cookie_stops_queued_orders(cfg, monkeypatch):
+    calls = []
+
+    def expired_order(self, key):
+        calls.append(key)
+        time.sleep(0.02)
+        raise humble.HumbleError("the cookie expired. Paste a fresh one.")
+    monkeypatch.setattr(FakeClient, "orders", {f"K{i}": ORDER for i in range(60)})
+    monkeypatch.setattr(FakeClient, "order", expired_order)
+    with pytest.raises(humble.HumbleError):
+        humble.sync(cfg)
+    assert len(calls) < 10  # not all 60

@@ -1,10 +1,13 @@
 # Packrat on a NAS or home server: always on, used from any computer on your network.
 #
 #   1. Change the paths under "volumes" to your asset library and download folders.
-#   2. docker compose up -d
-#   3. docker compose logs packrat      (copy the setup code)
-#   4. Open http://<this machine>:8765 in a browser, enter the code and choose a password.
-#   5. In Settings, add /library (or folders inside it) as library folders.
+#   2. Create the download folders on the host first (otherwise Docker creates them
+#      owned by root and downloads fail under user: "1000:1000"):
+#      mkdir -p /path/to/your/assets/itch.io "/path/to/your/assets/Humble Bundle"
+#   3. docker compose up -d
+#   4. docker compose logs packrat      (copy the setup code)
+#   5. Open http://<this machine>:8765 in a browser, enter the code and choose a password.
+#   6. In Settings, add /library (or folders inside it) as library folders.
 services:
   packrat:
     image: ghcr.io/adamshrugged/packrat-assets:latest

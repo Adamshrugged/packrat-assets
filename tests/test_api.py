@@ -237,3 +237,45 @@ def test_folder_of_packs_from_settings(app, tmp_path):
     wait_idle(client, "scan")
     names = {p["name"] for p in client.get("/api/packs").json()}
     assert {"Castle", "Forest"} <= names and "Bundle" not in names
+
+
+def test_raw_files_are_sandboxed(app):
+    """A pack's .html/.svg opened from Packrat must not run scripts on Packrat's own address."""
+    client, _ = app
+    for name in ("dice.png", "tree.png"):  # a file on disk and an archive member
+        f = client.get("/api/search", params={"q": name.split(".")[0]}).json()["files"][0]
+        assert client.get(f["raw"]).headers["content-security-policy"] == "sandbox"
+
+
+def test_rescan_keeps_file_ids(app):
+    client, _ = app
+    ids = lambda: sorted(f["id"] for f in client.get("/api/search", params={"q": "png"}).json()["files"])
+    before = ids()
+    client.post("/api/scan")
+    wait_idle(client, "scan")
+    assert ids() == before
+
+
+def test_unreadable_pack_stays_listed(app, monkeypatch):
+    client, _ = app
+    from packrat import scanner
+
+    def broken(conn, cfg, spec):
+        if spec.name == "Dice Pack":
+            raise OSError("network drive hiccup")
+        return real(conn, cfg, spec)
+    real = scanner.gather
+    monkeypatch.setattr(scanner, "gather", broken)
+    client.post("/api/scan")
+    assert wait_idle(client, "scan")["result"]["errors"] == 1
+    assert "Dice Pack" in [p["name"] for p in client.get("/api/packs").json()]
+
+
+def test_pdfs_are_not_sandboxed(app, tmp_path):
+    """Browser PDF viewers refuse sandboxed pages; a PDF's scripts stay inside the viewer anyway."""
+    client, _ = app
+    (tmp_path / "lib" / "Dice Pack" / "manual.pdf").write_bytes(b"%PDF-1.4")
+    client.post("/api/scan")
+    wait_idle(client, "scan")
+    f = client.get("/api/search", params={"q": "manual"}).json()["files"][0]
+    assert "content-security-policy" not in client.get(f["raw"]).headers

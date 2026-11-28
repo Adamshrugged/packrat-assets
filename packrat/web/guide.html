@@ -7,15 +7,15 @@
     <a href="#g-itch">itch.io purchases</a>
     <a href="#g-humble">Humble Bundle</a>
     <a href="#g-run">Running Packrat</a>
-    <a href="#g-claude-connect">Connect Claude</a>
-    <a href="#g-claude-use">Using it from Claude</a>
+    <a href="#g-claude-connect">Connect AI agents</a>
+    <a href="#g-claude-use">Using it from an AI agent</a>
     <a href="#g-trouble">Troubleshooting</a>
   </nav>
 </aside>
 
 <article class="guide">
 <h1>Guide</h1>
-<p class="lead">Browse your asset library, keep your itch.io and Humble purchases downloaded, and use it all from Claude.</p>
+<p class="lead">Browse your asset library, keep your itch.io and Humble purchases downloaded, and use it all from AI agents like Claude Code, Antigravity, or Cursor.</p>
 
 <h2 id="g-start">Getting started</h2>
 <ul>
@@ -68,27 +68,32 @@
   <li>If other computers see a library folder under another path (a mapped drive like <code>X:\Assets</code>), set it with <b>Shown as…</b> in Settings so <b>Copy path</b> gives that path.</li>
 </ul>
 
-<h2 id="g-claude-connect">Connect Claude</h2>
-<p>Packrat's MCP server lets Claude Code search your library, view previews, read licenses and copy assets into your project. Run this once in a terminal (PowerShell on Windows):</p>
+<h2 id="g-claude-connect">Connect AI agents</h2>
+<p>Packrat's MCP server lets AI agents search your library, view previews, read licenses and copy assets into your project. Packrat must be running while you use it.</p>
+<h3>Claude Code</h3>
+<p>Run this once in a terminal (PowerShell on Windows):</p>
 <pre class="prompt"><code data-mcp-command>claude mcp add packrat --scope user -- packrat mcp</code></pre>
-<p>Restart Claude Code and type <code>/mcp</code>: you should see <b>packrat ✔ connected</b>. Packrat must be running while you use it.</p>
-<p>From another computer (when Packrat is open to your network), install Packrat there too, then use the command under <b>Settings → Network access</b> instead. Pick Windows or Linux/Mac; it includes a token.</p>
+<p>Restart Claude Code and type <code>/mcp</code>: you should see <b>packrat ✔ connected</b>.</p>
+<h3>Other MCP clients (Antigravity, Cursor, Windsurf, Claude Desktop)</h3>
+<p>Add this to your client's MCP configuration file:</p>
+<pre class="prompt"><code data-mcp-json>{"mcpServers":{"packrat":{"command":"packrat","args":["mcp"]}}}</code></pre>
+<p>From another computer or a Docker server, install Packrat on the computer running your AI agent too, then copy the command or JSON from <b>Settings → Network access</b>.</p>
 
-<h2 id="g-claude-use">Using it from Claude</h2>
-<p>Say <b>"my Packrat library"</b> so Claude uses the Packrat tools. It previews before choosing, checks licenses, and only copies into your project, never changing the library.</p>
+<h2 id="g-claude-use">Using it from an AI agent</h2>
+<p>Say <b>"my Packrat library"</b> so your agent uses the Packrat tools. It previews before choosing, checks licenses, and only copies into your project, never changing the library.</p>
 <pre class="prompt"><code>Look at the art in ./assets, work out its tile size and style, and find tilesets in my Packrat library that match. Show me previews before copying anything.</code></pre>
 <pre class="prompt"><code>Find a treasure chest with an opening animation in my Packrat library and copy it to ./assets/sprites.</code></pre>
 <pre class="prompt"><code>Find short UI click and confirm sounds in my Packrat library that go together, and copy them to ./audio/ui.</code></pre>
 <pre class="prompt"><code>For every asset you copied from my Packrat library, write a CREDITS.md with each pack, author, link and whether attribution is required.</code></pre>
-<p>To make it a habit, add to the project's <code>CLAUDE.md</code>:</p>
+<p>To make it a habit, add to your agent rules file (<code>CLAUDE.md</code>, <code>GEMINI.md</code>, or <code>AGENTS.md</code>):</p>
 <pre><code>Game art, sound, music and fonts come from my Packrat library (packrat MCP tools).
 Preview before choosing, match the style of ./assets, and record licenses in CREDITS.md.</code></pre>
 
 <h2 id="g-trouble">Troubleshooting</h2>
 <p>Something not covered here? Use <b>Report a problem</b> under <b>Settings → About</b>.</p>
 <dl class="trouble">
-  <dt>Claude doesn't use Packrat, or <code>/mcp</code> shows it failed</dt>
-  <dd>Check Packrat is running (this page opens). Run <code>claude mcp remove packrat -s user</code>, then the command from <a href="#g-claude-connect">Connect Claude</a> again, and restart Claude Code.</dd>
+  <dt>AI agent doesn't use Packrat, or <code>/mcp</code> shows it failed</dt>
+  <dd>Check Packrat is running (this page opens). For Claude Code, run <code>claude mcp remove packrat -s user</code>, then the command from <a href="#g-claude-connect">Connect AI agents</a> again, and restart it. For other clients, check the JSON config and restart the client.</dd>
 
   <dt>itch.io sync fails or says to reconnect</dt>
   <dd>The API key was revoked or mistyped. Create a new one on itch.io (<i>Settings → API keys</i>) and paste it in Packrat's <b>Settings</b>.</dd>
